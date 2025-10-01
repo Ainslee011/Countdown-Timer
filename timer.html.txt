@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Timer for You💜✨</title>
+  <style>
+    :root{
+      --bg:; 
+      --card:; 
+      --accent:; 
+      --muted:; 
+      --text:#171716;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background:linear-gradient(180deg, #4a4a4a 0%, #4a4a4a 100%);
+      color:var(--text);
+      min-height:100vh; display:flex; align-items:center; justify-content:center; padding:32px;
+    }
+    .card{
+      background:linear-gradient(180deg, rgba(255,255,255,0.3), rgba(255,255,255,0.1));
+      border-radius:16px; padding:22px; width:100%; max-width:520px; box-shadow:0 8px 28px rgba(98,0,234,0.2);
+      border:1px solid rgba(255,255,255,0.1);
+    }
+    h1{margin:0 0 8px 0; font-size:24px; letter-spacing:0.2px; text-align:center}
+    p.lead{margin:0 0 18px 0; color:var(--muted); font-size:13px; text-align:center}
+    .display{
+      font-family: "Segoe UI", Roboto, sans-serif; font-size:64px; font-weight:700;
+      text-align:center; padding:18px 10px; margin:10px 0 20px 0; background:linear-gradient(90deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1));
+      border-radius:10px; letter-spacing:3px; color:#4a148c;
+    }
+    .controls{display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center; margin-bottom:12px}
+    .controls input[type="number"]{
+      width:84px; padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.3);
+      background:transparent; color:var(--text); font-size:16px; text-align:center;
+    }
+    label{font-size:12px; color:var(--muted); display:block; text-align:center; margin-bottom:6px}
+    .btn{
+      border:0; padding:10px 14px; border-radius:10px; cursor:pointer; font-weight:600;
+      background:linear-gradient(180deg,var(--accent), #9575cd); color:white; box-shadow:0 6px 18px rgba(124,58,237,0.18);
+      transition: transform 0.2s;
+    }
+    .btn:hover{transform:scale(1.05);}
+    .btn.ghost{background:transparent; border:1px solid rgba(255,255,255,0.3); color:var(--text)}
+    .presets{display:flex; gap:8px; justify-content:center; margin-top:8px}
+    .small{padding:8px 10px; font-size:14px}
+    .color-picker{margin-top:16px;text-align:center}
+    .color-picker .colors{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+    .color-btn{
+      width:32px; height:32px; border-radius:50%; border:none; cursor:pointer;
+      box-shadow:0 2px 6px rgba(0,0,0,0.2);
+      transition: transform 0.2s;
+    }
+    .color-btn:hover{transform:scale(1.2);}
+    footer{margin-top:14px; text-align:center; color:var(--muted); font-size:13px}
+    @media (max-width:420px){
+      .display{font-size:44px}
+      .controls input[type="number"]{width:72px}
+    }
+  </style>
+</head>
+<body>
+  <div class="card" role="application" aria-labelledby="title">
+    <h1 id="title">Timer for You✨</h1>
+    <p class="lead">Set minutes and seconds, then Start. Beep will play when time is up!</p>
+
+    <div class="display" id="timeDisplay" aria-live="polite">00:00</div>
+
+    <div class="controls" role="region" aria-label="Timer controls">
+      <div>
+        <label for="minutes">Minutes</label>
+        <input id="minutes" type="number" min="0" max="999" value="0" inputmode="numeric" />
+      </div>
+      <div>
+        <label for="seconds">Seconds</label>
+        <input id="seconds" type="number" min="0" max="59" value="30" inputmode="numeric" />
+      </div>
+
+      <button id="startPause" class="btn" aria-pressed="false">Start</button>
+      <button id="reset" class="btn ghost">Reset</button>
+    </div>
+
+    <div class="presets" role="group" aria-label="Presets">
+      <button class="btn small" data-min="25" data-sec="0">Pomodoro 25:00</button>
+      <button class="btn small" data-min="5" data-sec="0">Short Break 5:00</button>
+      <button class="btn small" data-min="0" data-sec="30">30s</button>
+    </div>
+
+    <div class="color-picker">
+      <p>🎨 Aura Light Purple Themes</p>
+      <div class="colors">
+        <button class="color-btn" style="background:#e2c1f7" data-color="#e2c1f7"></button>
+        <button class="color-btn" style="background:#f7d986" data-color="#f7d986"></button>
+        <button class="color-btn" style="background:#f7c1dc" data-color="#f7c1dc"></button>
+        <button class="color-btn" style="background:#ccd0fc" data-color="#ccd0fc"></button>
+        <button class="color-btn" style="background:#98faa7" data-color="#98faa7"></button>
+      </div>
+    </div>
+
+    <footer>Tip: Edit minutes/seconds while paused or before starting.</footer>
+  </div>
+
+  <script>
+    const minutesInput = document.getElementById('minutes');
+    const secondsInput = document.getElementById('seconds');
+    const startPauseBtn = document.getElementById('startPause');
+    const resetBtn = document.getElementById('reset');
+    const display = document.getElementById('timeDisplay');
+    const presetButtons = document.querySelectorAll('[data-min]');
+    const colorButtons = document.querySelectorAll('.color-btn');
+
+    let remainingMs = 0, targetTime = null, initialMs = 0, running = false, tickTimer = null;
+
+    function msFromInputs(){
+      const m = Math.max(0, Number(minutesInput.value) || 0);
+      const s = Math.max(0, Number(secondsInput.value) || 0);
+      return (m*60 + s)*1000;
+    }
+
+    function formatMs(ms){
+      ms = Math.max(0, Math.floor(ms));
+      const totalSeconds = Math.ceil(ms/1000);
+      const mm = Math.floor(totalSeconds/60);
+      const ss = totalSeconds%60;
+      return `${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+    }
+
+    function updateDisplay(){ display.textContent = formatMs(remainingMs); }
+
+    function startTicking(){
+      if(tickTimer) cancelAnimationFrame(tickTimer);
+      function tick(){
+        const now = Date.now();
+        remainingMs = Math.max(0,targetTime-now);
+        updateDisplay();
+        if(remainingMs <= 0){ stopTimer(); playBeep(); return; }
+        tickTimer = requestAnimationFrame(tick);
+      }
+      tickTimer = requestAnimationFrame(tick);
+    }
+
+    function stopTicking(){ if(tickTimer){ cancelAnimationFrame(tickTimer); tickTimer=null; } }
+
+    function startTimer(){
+      if(!running && remainingMs===0){ remainingMs = msFromInputs(); initialMs=remainingMs; }
+      if(remainingMs<=0) return;
+      targetTime=Date.now()+remainingMs; running=true;
+      startPauseBtn.textContent='Pause'; startPauseBtn.setAttribute('aria-pressed','true');
+      minutesInput.disabled=true; secondsInput.disabled=true;
+      startTicking();
+    }
+
+    function pauseTimer(){
+      running=false; stopTicking(); remainingMs=Math.max(0,targetTime-Date.now());
+      startPauseBtn.textContent='Start'; startPauseBtn.setAttribute('aria-pressed','false');
+      minutesInput.disabled=false; secondsInput.disabled=false;
+    }
+
+    function stopTimer(){
+      running=false; stopTicking(); remainingMs=0;
+      startPauseBtn.textContent='Start'; startPauseBtn.setAttribute('aria-pressed','false');
+      minutesInput.disabled=false; secondsInput.disabled=false;
+      updateDisplay();
+    }
+
+    function resetTimer(){
+      stopTicking(); running=false;
+      remainingMs = initialMs>0? initialMs:msFromInputs();
+      startPauseBtn.textContent='Start'; startPauseBtn.setAttribute('aria-pressed','false');
+      minutesInput.disabled=false; secondsInput.disabled=false;
+      updateDisplay();
+    }
+
+    function playBeep(){
+      try{
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type='sine'; o.frequency.value=880;
+        o.connect(g); g.connect(ctx.destination);
+        const now = ctx.currentTime;
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.2, now+0.02);
+        o.start(now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now+1.0);
+        o.stop(now+1.05);
+        setTimeout(()=>{if(ctx.close)ctx.close();},1200);
+      }catch(e){console.log('Audio failed:', e);}
+    }
+
+    startPauseBtn.addEventListener('click', ()=>{
+      if(!running){
+        if(remainingMs<=0){ remainingMs=msFromInputs(); initialMs=remainingMs; }
+        startTimer();
+      }else{ pauseTimer(); }
+    });
+
+    resetBtn.addEventListener('click', ()=>{
+      initialMs = msFromInputs(); remainingMs=initialMs; resetTimer();
+    });
+
+    function inputsChanged(){ if(!running){ remainingMs=msFromInputs(); initialMs=remainingMs; updateDisplay(); } }
+    minutesInput.addEventListener('input', inputsChanged);
+    secondsInput.addEventListener('input', inputsChanged);
+
+    presetButtons.forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        minutesInput.value=btn.dataset.min; secondsInput.value=btn.dataset.sec; inputsChanged();
+      });
+    });
+
+    colorButtons.forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const color=btn.dataset.color;
+        document.querySelector('.card').style.background=color;
+        document.querySelectorAll('.btn').forEach(b=>{b.style.background=color;});
+      });
+    });
+
+    [minutesInput, secondsInput].forEach(inp=>{
+      inp.addEventListener('keydown',(e)=>{ if(e.key==='Enter') startPauseBtn.click(); });
+    });
+
+    secondsInput.addEventListener('blur',()=>{
+      let s=Number(secondsInput.value)||0;
+      if(s>59){ const extra=Math.floor(s/60); secondsInput.value=s%60; minutesInput.value=(Number(minutesInput.value)||0)+extra; inputsChanged(); }
+    });
+
+    remainingMs=msFromInputs(); initialMs=remainingMs; updateDisplay();
+  </script>
+</body>
+</html>
